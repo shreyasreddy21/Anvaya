@@ -25,7 +25,17 @@ import { requireAuth, requireOwnData } from '../middleware/auth.js';
 const router = express.Router();
 
 const DAY_MS = 86400000;
-const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+// Returns YYYY-MM-DD, or null for a missing/invalid date. Guarding here means a
+// single dateless legacy row can never throw "Invalid time value" and 500 the
+// whole progress page (which is what happened for GameSession docs saved before
+// its schema gained timestamps).
+const dayKey = (d) => {
+  if (d == null) return null;
+  const t = new Date(d);
+  return Number.isNaN(t.getTime()) ? null : t.toISOString().slice(0, 10);
+};
+// Best available timestamp for a session doc (createdAt, else its startTime).
+const whenOf = (s) => s.createdAt || s.startTime || null;
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
 // Build a trend summary from a date-sorted [{date, value}] series.
@@ -119,7 +129,7 @@ router.get('/:username', requireAuth, requireOwnData, async (req, res) => {
     const everySession = [
       ...phoneme, ...letter, ...confusable, ...morph, ...fluency, ...ran, ...vm, ...(games || []),
     ];
-    const allDayKeys = everySession.map(s => dayKey(s.createdAt));
+    const allDayKeys = everySession.map(s => dayKey(whenOf(s))).filter(Boolean);
     const streaks = computeStreaks(allDayKeys);
     const todayKey = dayKey(Date.now());
     const sessionsToday = allDayKeys.filter(k => k === todayKey).length;
@@ -135,8 +145,8 @@ router.get('/:username', requireAuth, requireOwnData, async (req, res) => {
 
     // ── This week vs last week ────────────────────────────────────────────
     const weekAgo = Date.now() - 7 * DAY_MS;
-    const inLastWeek = (d) => new Date(d).getTime() >= weekAgo;
-    const sessionsThisWeek = everySession.filter(s => inLastWeek(s.createdAt)).length;
+    const inLastWeek = (d) => { const w = d && new Date(d).getTime(); return !!w && !Number.isNaN(w) && w >= weekAgo; };
+    const sessionsThisWeek = everySession.filter(s => inLastWeek(whenOf(s))).length;
     const newSightWordsThisWeek = masteredWords.filter(w => w.lastReview && inLastWeek(w.lastReview)).length;
 
     // Human-friendly highlights for the weekly summary card.

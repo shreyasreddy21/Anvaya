@@ -17,10 +17,19 @@ const PhonicsContentService = {
    * Each item has: { letters: [[...],[...],[...]], validWords: [...] }
    */
   async getLetterBridgeSets(level, difficulty = 'easy') {
-    const params = new URLSearchParams({ level, gameType: 'letter_bridge', difficulty });
-    const res = await fetch(`${BASE_URL}?${params}`);
-    if (!res.ok) throw new Error(`PhonicsContentService: letter_bridge fetch failed (${res.status})`);
-    return res.json();
+    const fetchSets = async (d) => {
+      const params = new URLSearchParams({ level, gameType: 'letter_bridge' });
+      if (d) params.set('difficulty', d);
+      const res = await fetch(`${BASE_URL}?${params}`);
+      if (!res.ok) throw new Error(`PhonicsContentService: letter_bridge fetch failed (${res.status})`);
+      return res.json();
+    };
+    // Not every (level, difficulty) pair is seeded. Rather than showing "no
+    // content", fall back to any difficulty for the level — the same graceful
+    // degradation PhonemeTap already uses.
+    let sets = await fetchSets(difficulty);
+    if (!sets || sets.length === 0) sets = await fetchSets(null);
+    return sets;
   },
 
   /**

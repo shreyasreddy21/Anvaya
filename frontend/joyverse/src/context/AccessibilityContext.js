@@ -14,6 +14,7 @@ export const DEFAULTS = {
   letterSpacing: 'normal', // 'normal' | 'wide' | 'wider'
   lineHeight: 'normal',   // 'normal' | 'relaxed' | 'loose'
   ttsVoice: 'en-us+f3',   // espeak voice id (see TTS_VOICES in SpeechService)
+  sound: 'on',            // 'on' | 'off' — game reward/encouragement sound effects
 };
 
 const fontMap = {

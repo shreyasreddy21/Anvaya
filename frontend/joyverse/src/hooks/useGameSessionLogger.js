@@ -25,7 +25,11 @@ const useGameSessionLogger = ({ username, difficulty, expression, score, phonics
     }
   }, [expression]);
 
-  const endSession = async () => {
+  // endSession(finalScore?) — several games call endSession(score) with the
+  // score at completion. Honour that argument when given (the closure `score`
+  // can lag a round behind due to async state), and always coerce to a number
+  // so the required `score` field can never be undefined and 400 the save.
+  const endSession = async (finalScore) => {
     const endTime = new Date();
     const gameName =
       window.location.pathname.replace("/", "").trim() || "unknown";
@@ -34,6 +38,8 @@ const useGameSessionLogger = ({ username, difficulty, expression, score, phonics
     const moodAtStart =
       localStorage.getItem("selectedEmotion") || "neutral";
 
+    const resolvedScore = Number(finalScore ?? score) || 0;
+
     const sessionData = {
       username,
       difficulty:  difficulty ? difficulty.toLowerCase() : "easy",
@@ -41,7 +47,7 @@ const useGameSessionLogger = ({ username, difficulty, expression, score, phonics
       endTime:     endTime.toISOString(),
       expressions: expressionsRef.current,
       gameName,
-      score,
+      score:       resolvedScore,
       moodAtStart,
       phonicsLevel: phonicsLevel || null,
     };

@@ -15,12 +15,14 @@ const BADGE_DEFS = [
   { id: 'champion',      icon: '🏆', name: 'Champion',            desc: 'Get 90%+ accuracy 3 times',           check: s => s.highAccuracyCount >= 3     },
 ];
 
-function computeStats(analytics, sightStats, fluencyList, morphologyList) {
-  const gameSessions = analytics?.sessions ?? [];
-  const totalSessions = gameSessions.length + (fluencyList?.length ?? 0) + (morphologyList?.length ?? 0);
+function computeStats(gameSessions, sightStats, fluencyList, morphologyList) {
+  const games = gameSessions ?? [];
+  const totalSessions = games.length + (fluencyList?.length ?? 0) + (morphologyList?.length ?? 0);
 
+  // Real accuracy PERCENTAGES only exist on fluency & morphology sessions. A
+  // generic GameSession's `score` is points (not a %), so feeding it into the
+  // accuracy badges would falsely unlock "Perfect Score"/"Champion" — exclude it.
   const allAccuracies = [
-    ...gameSessions.map(s => s.score ?? 0),
     ...(fluencyList ?? []).map(s => s.accuracy ?? 0),
     ...(morphologyList ?? []).map(s => s.accuracy ?? 0),
   ];
@@ -58,24 +60,28 @@ export default function AchievementDashboard() {
 
     const fetchAll = async () => {
       try {
-        const [analyticsRes, sightRes, fluencyRes, morphRes] = await Promise.allSettled([
-          axios.get(`${API_BASE}/api/analytics?username=${username}`),
+        // /api/sessions returns THIS child's own GameSession list (scoped by the
+        // JWT). The old code hit /api/analytics?username= — a therapist-only
+        // route with no `sessions` field — so a child got 403/empty and only
+        // fluency/morphology ever counted toward totals & badges.
+        const [sessionsRes, sightRes, fluencyRes, morphRes] = await Promise.allSettled([
+          axios.get(`${API_BASE}/api/sessions`),
           axios.get(`${API_BASE}/api/sight-words/stats?username=${username}`),
           axios.get(`${API_BASE}/api/fluency?username=${username}`),
           axios.get(`${API_BASE}/api/morphology?username=${username}`),
         ]);
 
-        const analytics   = analyticsRes.status   === 'fulfilled' ? analyticsRes.value.data   : null;
+        const gameSessions = sessionsRes.status === 'fulfilled' ? (sessionsRes.value.data ?? []) : [];
         const sightStats  = sightRes.status        === 'fulfilled' ? sightRes.value.data        : null;
         const fluencyList = fluencyRes.status      === 'fulfilled' ? fluencyRes.value.data      : [];
         const morphList   = morphRes.status        === 'fulfilled' ? morphRes.value.data        : [];
 
-        setStats(computeStats(analytics, sightStats, fluencyList, morphList));
+        setStats(computeStats(gameSessions, sightStats, fluencyList, morphList));
 
         // Build a unified recent-activity list from all session types
         const recent = [
-          ...(analytics?.sessions ?? []).slice(0, 3).map(s => ({
-            label: s.gameKey ?? 'Game',
+          ...(gameSessions ?? []).slice(0, 3).map(s => ({
+            label: s.gameName ?? 'Game',
             icon: '🎮',
             detail: `Score ${s.score ?? '—'}`,
             date: s.createdAt,

@@ -35,6 +35,8 @@ function LoginPage() {
 
       const { role, therapistId, token } = response.data;
       if (token) localStorage.setItem("token", token);
+      // Store the SAME normalized username the backend keys on (auth.js lowercases
+      // + trims it into the JWT), so child pages don't 403 on mixed-case names.
       localStorage.setItem("username", username.trim().toLowerCase());
       if (role) localStorage.setItem("userRole", role);
 

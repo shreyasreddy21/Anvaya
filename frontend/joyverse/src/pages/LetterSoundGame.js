@@ -8,6 +8,7 @@ import FeedbackGif from '../components/FeedbackGif';
 import TTSButton from '../components/TTSButton';
 import AdaptiveDifficultyPrompt from '../components/AdaptiveDifficultyPrompt';
 import SpeechService from '../services/SpeechService';
+import useEmotionDifficulty from '../hooks/useEmotionDifficulty';
 import { PHONICS_LEVEL_ORDER, PhonicsLevelMeta } from '../constants/PhonicsLevel';
 import axios from 'axios';
 import { API_BASE } from '../config/api';
@@ -39,14 +40,27 @@ export default function LetterSoundGame() {
   const username = localStorage.getItem('username');
   const { endSession } = useGameSessionLogger({ username, difficulty, expression: emotion, score, phonicsLevel });
 
+  // Live emotion-driven difficulty adviser (see useEmotionDifficulty). Adjusts
+  // the NEXT round one gentle step based on how the child felt during play.
+  const { suggestNext: suggestEmotionDifficulty } = useEmotionDifficulty('lettersound');
+
   const loadQuestions = useCallback(async (level, diff) => {
     setLoading(true);
     setLoadError('');
     try {
-      const params = new URLSearchParams({ level, gameType: 'letter_sound', difficulty: diff });
-      const res = await fetch(`${API_BASE}/api/phonics?${params}`);
-      if (!res.ok) throw new Error('fetch failed');
-      const raw = await res.json();
+      const fetchAt = async (d) => {
+        const params = new URLSearchParams({ level, gameType: 'letter_sound' });
+        if (d) params.set('difficulty', d);
+        const r = await fetch(`${API_BASE}/api/phonics?${params}`);
+        if (!r.ok) throw new Error('fetch failed');
+        return r.json();
+      };
+
+      // Not every (level, difficulty) is seeded (e.g. Advanced Patterns + easy).
+      // Fall back to any difficulty for the level instead of erroring, matching
+      // PhonemeTap's behaviour.
+      let raw = await fetchAt(diff);
+      if (!raw || raw.length === 0) raw = await fetchAt(null);
 
       if (!raw || raw.length === 0) {
         setLoadError('No letter-sound content found for this level. Try a different combination.');
@@ -74,6 +88,14 @@ export default function LetterSoundGame() {
     loadQuestions(phonicsLevel, difficulty);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phonicsLevel, difficulty]);
+
+  // Start the next round, letting the emotion adviser nudge difficulty. Changing
+  // `difficulty` re-runs the load effect above, so we avoid a double fetch.
+  const startNextRound = useCallback(() => {
+    const next = suggestEmotionDifficulty(difficulty);
+    if (next !== difficulty) setDifficulty(next);
+    else loadQuestions(phonicsLevel, difficulty);
+  }, [suggestEmotionDifficulty, difficulty, phonicsLevel, loadQuestions]);
 
   const current = questions[currentIdx];
 
@@ -234,7 +256,7 @@ export default function LetterSoundGame() {
                 enabled={gameOver}
                 onApply={(d) => { setDifficulty(d); loadQuestions(phonicsLevel, d); }}
               />
-              <button className="lsg-btn lsg-btn--primary" onClick={() => loadQuestions(phonicsLevel, difficulty)}>
+              <button className="lsg-btn lsg-btn--primary" onClick={startNextRound}>
                 Play Again
               </button>
             </div>

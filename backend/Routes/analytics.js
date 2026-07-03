@@ -97,9 +97,13 @@ router.get('/:childUsername',
         .filter(s => s.expressions && s.expressions.length > 0)
         .map(s => {
           const total    = s.expressions.length;
-          const angry    = s.expressions.filter(e => e.expression === 'angry').length;
-          const sad      = s.expressions.filter(e => e.expression === 'sad').length;
-          const confused = s.expressions.filter(e => e.expression === 'confused').length;
+          // Stored emotion labels are capitalized (EMOTION_CLASSES: 'Angry',
+          // 'Sad', 'Confused'); compare case-insensitively or the trend is
+          // permanently zero/flat.
+          const isEmo = (e, name) => (e.expression || '').toLowerCase() === name;
+          const angry    = s.expressions.filter(e => isEmo(e, 'angry')).length;
+          const sad      = s.expressions.filter(e => isEmo(e, 'sad')).length;
+          const confused = s.expressions.filter(e => isEmo(e, 'confused')).length;
           return {
             date: s.createdAt,
             angryPct:    Math.round((angry    / total) * 100),

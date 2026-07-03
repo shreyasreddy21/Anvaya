@@ -78,12 +78,22 @@ const SEED = [
 
   // Level 4: Vowel Patterns
   {
+    level: 'VowelPatterns', gameType: 'letter_bridge', difficulty: 'easy',
+    letters: [['r','s','m'], ['ai','ea','oa'], ['n','t','p']],
+    validWords: ['main','mean','meat','moan','moat','rain','reap','seat','soap'],
+  },
+  {
     level: 'VowelPatterns', gameType: 'letter_bridge', difficulty: 'medium',
     letters: [['r','b','s'], ['ai','oa','ea'], ['n','t','d']],
     validWords: ['bait','bead','bean','beat','boat','raid','rain','read','road','said','seat'],
   },
 
   // Level 5: Advanced Patterns
+  {
+    level: 'AdvancedPatterns', gameType: 'letter_bridge', difficulty: 'easy',
+    letters: [['b','c','h'], ['ar','or'], ['n','k','t']],
+    validWords: ['barn','bark','born','cart','cork','corn','hark','horn'],
+  },
   {
     level: 'AdvancedPatterns', gameType: 'letter_bridge', difficulty: 'hard',
     letters: [['l','n','t'], ['igh','ough','augh'], ['t','ter','']],
@@ -372,6 +382,9 @@ const SEED = [
   { level: 'VowelPatterns', gameType: 'letter_sound', difficulty: 'medium', question: 'ou', options: ['loud','load','lead','lied'], correct: 'loud'  },
 
   // Level 5: Advanced Patterns
+  { level: 'AdvancedPatterns', gameType: 'letter_sound', difficulty: 'easy',   question: 'ar',  options: ['car','cot','cut','cap'],           correct: 'car'    },
+  { level: 'AdvancedPatterns', gameType: 'letter_sound', difficulty: 'easy',   question: 'or',  options: ['fork','fan','fin','fun'],          correct: 'fork'   },
+  { level: 'AdvancedPatterns', gameType: 'letter_sound', difficulty: 'easy',   question: 'ing', options: ['ring','rat','run','rip'],          correct: 'ring'   },
   { level: 'AdvancedPatterns', gameType: 'letter_sound', difficulty: 'medium', question: 'igh', options: ['light','list','lint','lift'],     correct: 'light'  },
   { level: 'AdvancedPatterns', gameType: 'letter_sound', difficulty: 'medium', question: 'augh',options: ['caught','cost','cast','colt'],    correct: 'caught' },
   { level: 'AdvancedPatterns', gameType: 'letter_sound', difficulty: 'hard',   question: 'kn',  options: ['knight','night','might','tight'],  correct: 'knight' },

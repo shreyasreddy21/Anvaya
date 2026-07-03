@@ -8,6 +8,7 @@ import FeedbackGif from '../components/FeedbackGif';
 import TTSButton from '../components/TTSButton';
 import AdaptiveSuggestion from '../components/AdaptiveSuggestion';
 import useAdaptiveDifficulty from '../hooks/useAdaptiveDifficulty';
+import useEmotionDifficulty from '../hooks/useEmotionDifficulty';
 import SpeechService from '../services/SpeechService';
 import { PHONICS_LEVEL_ORDER, PhonicsLevelMeta } from '../constants/PhonicsLevel';
 import axios from 'axios';
@@ -49,6 +50,17 @@ export default function PhonemeTapGame() {
     enabled: gameOver,
     refreshKey: roundsDone,
   });
+
+  // Live emotion-driven difficulty: accumulates the child's expression during
+  // play and gently eases the NEXT round down (frustrated/sad/confused) or up
+  // (happy/engaged) — one step at a time. Changing `difficulty` re-runs the
+  // load effect below, so we never double-fetch.
+  const { suggestNext: suggestEmotionDifficulty } = useEmotionDifficulty('phonemetap');
+  const startNextRound = useCallback(() => {
+    const next = suggestEmotionDifficulty(difficulty);
+    if (next !== difficulty) setDifficulty(next);   // effect reloads at new difficulty
+    else loadWords(phonicsLevel, difficulty);       // same difficulty → reload current
+  }, [suggestEmotionDifficulty, difficulty, phonicsLevel, loadWords]);
 
   const loadWords = useCallback(async (level, diff) => {
     setLoading(true);
@@ -235,7 +247,7 @@ export default function PhonemeTapGame() {
                   onDismiss={() => setSuggestionDismissed(true)}
                 />
               )}
-              <button className="ptg-btn ptg-btn--primary" onClick={() => loadWords(phonicsLevel, difficulty)}>
+              <button className="ptg-btn ptg-btn--primary" onClick={startNextRound}>
                 Play Again
               </button>
             </div>
