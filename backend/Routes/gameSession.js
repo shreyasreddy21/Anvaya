@@ -31,7 +31,17 @@ const gameSessionSchema = new mongoose.Schema({
   score:        { type: Number, required: true },
   moodAtStart:  { type: String, default: null },
   phonicsLevel: { type: String, default: null },
+}, {
+  // timestamps adds createdAt/updatedAt. Every other session model has this and
+  // the dashboards depend on it: analytics/reports sort by createdAt (without it
+  // the newest sessions sort to the bottom and look "not updating"), and
+  // /api/progress builds day-streaks from createdAt (a missing value threw
+  // "Invalid time value" and 500'd the whole progress page). See progress.js,
+  // which also falls back to startTime for any legacy doc saved before this.
+  timestamps: true,
 });
+// Index the fields the dashboards query/sort on, so per-child history stays fast.
+gameSessionSchema.index({ username: 1, createdAt: -1 });
 
 const GameSession = mongoose.models.GameSession || mongoose.model('GameSession', gameSessionSchema);
 

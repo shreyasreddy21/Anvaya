@@ -10,6 +10,7 @@ import AdaptiveDifficultyPrompt from "../components/AdaptiveDifficultyPrompt";
 import PhonicsContentService from "../services/PhonicsContentService";
 import { PHONICS_LEVEL_ORDER, PhonicsLevelMeta } from "../constants/PhonicsLevel";
 import { getCardStyle } from '../utils/EmotionThemeMap';
+import SoundService from '../services/SoundService';
 
 const GAME_DURATION = 60;
 
@@ -90,7 +91,8 @@ const LetterBridge = () => {
       setIsValid(valid);
 
       if (valid) {
-        triggerFeedback('correct');
+        triggerFeedback('correct');   // visual: confetti
+        SoundService.playCorrect();    // audio: reward chime
         setFormedWords(prev => {
           if (!prev.includes(word)) {
             setScore(prevScore => prevScore + 10);
@@ -99,7 +101,8 @@ const LetterBridge = () => {
           return prev;
         });
       } else {
-        triggerFeedback('wrong');
+        triggerFeedback('wrong');     // visual: amber pulse
+        SoundService.playWrong();      // audio: gentle encouragement
         setBlinkingCols(Object.keys(selected).map(Number));
         setTimeout(() => setBlinkingCols([]), 500);
       }

@@ -33,7 +33,10 @@ router.get('/:childUsername',
         VerbalMemorySession.find({ username }).sort({ createdAt: -1 }).limit(20),
         ConfusableSession.find({ username }).sort({ createdAt: -1 }).limit(20),
         GameSession ? GameSession.find({ username }).sort({ createdAt: -1 }).limit(20) : [],
-        ReadingProgress.findOne({ username }),
+        // ReadingProgress keys on childUsername (see models/ReadingProgress.js);
+        // querying by `username` always missed, so the report defaulted every
+        // child to "pre-reader" with no level history.
+        ReadingProgress.findOne({ childUsername: username }),
       ]);
 
       const avgAccuracy = (arr) => arr.length

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAccessibility } from '../context/AccessibilityContext';
 import SpeechService, { TTS_VOICES } from '../services/SpeechService';
+import SoundService from '../services/SoundService';
 import { getConsent, setConsent, CONSENT_EVENT } from '../utils/cameraConsent';
 import { clearBaseline } from '../utils/emotionCalibration';
 import './AccessibilitySettingsModal.css';
@@ -167,6 +168,26 @@ export default function AccessibilitySettingsModal() {
               >
                 🔊 Preview
               </button>
+            </div>
+          </section>
+
+          {/* Game Sounds — reward/encouragement sound effects */}
+          <section className="a11y-section">
+            <h3 className="a11y-section-label">Game Sounds</h3>
+            <div className="a11y-btn-group">
+              {[{ value: 'on', label: '🔊 On' }, { value: 'off', label: '🔇 Off' }].map(opt => (
+                <button
+                  key={opt.value}
+                  className={`a11y-option-btn ${(settings.sound ?? 'on') === opt.value ? 'active' : ''}`}
+                  onClick={() => {
+                    updateSetting('sound', opt.value);
+                    // Give immediate audible confirmation when turning sound on.
+                    if (opt.value === 'on') SoundService.playCorrect();
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </section>
 

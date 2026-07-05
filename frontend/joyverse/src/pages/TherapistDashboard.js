@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import ReactApexChart from 'react-apexcharts';
@@ -112,11 +112,10 @@ const TherapistDashboard = () => {
     fetchChildren();
   }, []);
 
-  const handleViewDetails = async (username) => {
-    setSelectedUsername(username);
-    setShowSessionDetails(true);
-    setSessionError('');
-    setSessionFilter({ game: '', from: '', to: '', difficulty: '' });
+  // Fetch (or re-fetch) a child's full detail bundle. Kept free of UI-reset side
+  // effects so it can be reused by the auto-refresh poll and the manual Refresh
+  // button without clobbering the therapist's active filters.
+  const loadDetails = useCallback(async (username) => {
     try {
       // Single consolidated request replaces six parallel game-session fetches.
       const { data: bundle } = await axios.get(`${API_BASE}/api/analytics/${username}/sessions-bundle`);
@@ -126,6 +125,7 @@ const TherapistDashboard = () => {
       setConfusableSessions(bundle.confusable);
       setRANSessions(bundle.ran);
       setVerbalMemorySessions(bundle.verbalMemory);
+      setSessionError('');
 
       // Additional analytics + progression + adaptation
       try {
@@ -146,7 +146,25 @@ const TherapistDashboard = () => {
     } catch (err) {
       setSessionError('Failed to fetch game sessions');
     }
+  }, []);
+
+  const handleViewDetails = (username) => {
+    setSelectedUsername(username);
+    setShowSessionDetails(true);
+    setSessionError('');
+    setSessionFilter({ game: '', from: '', to: '', difficulty: '' });
+    loadDetails(username);
   };
+
+  // Live refresh: while a child's details are open, silently re-pull their data
+  // every 20s so a session the child finishes shows up without a manual reload.
+  // (Webhooks/websockets aren't part of this stack; short polling is the
+  // lowest-risk way to make the dashboard feel live.)
+  useEffect(() => {
+    if (!showSessionDetails || !selectedUsername) return;
+    const id = setInterval(() => { loadDetails(selectedUsername); }, 20000);
+    return () => clearInterval(id);
+  }, [showSessionDetails, selectedUsername, loadDetails]);
 
   const handleAddChild = async (e) => {
     e.preventDefault();
@@ -461,13 +479,26 @@ const TherapistDashboard = () => {
         <div className="session-details">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
             <h3 style={{ margin: 0 }}>Game Sessions for {filteredChildren.find(c => c.username === selectedUsername)?.name}</h3>
-            <button
-              className="action-btn"
-              style={{ background: '#0f766e', color: '#fff' }}
-              onClick={() => navigate(`/report/${selectedUsername}`)}
-            >
-              Generate Report
-            </button>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }} title="This view refreshes automatically every 20 seconds">
+                ⟳ Live
+              </span>
+              <button
+                className="action-btn"
+                style={{ background: '#e2e8f0', color: '#0f172a' }}
+                onClick={() => loadDetails(selectedUsername)}
+                title="Refresh now"
+              >
+                Refresh
+              </button>
+              <button
+                className="action-btn"
+                style={{ background: '#0f766e', color: '#fff' }}
+                onClick={() => navigate(`/report/${selectedUsername}`)}
+              >
+                Generate Report
+              </button>
+            </div>
           </div>
           {sessionError && <p className="error-msg">{sessionError}</p>}
 

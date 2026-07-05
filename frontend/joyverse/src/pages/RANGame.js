@@ -6,6 +6,7 @@ import useGameSessionLogger from '../hooks/useGameSessionLogger';
 import GameShell from '../components/GameShell';
 import AdaptiveDifficultyPrompt from '../components/AdaptiveDifficultyPrompt';
 import SpeechService from '../services/SpeechService';
+import SoundService from '../services/SoundService';
 import axios from 'axios';
 import { API_BASE } from '../config/api';
 
@@ -129,6 +130,7 @@ export default function RANGame() {
     if (correct) setScore(s => s + 10);
     triggerFeedback(correct ? 'correct' : 'wrong');
     setFlash(correct ? 'correct' : 'wrong');
+    if (correct) SoundService.playCorrect(); else SoundService.playWrong();
 
     // Per-question feedback message. On a miss we also say the answer aloud to
     // reinforce it; correct answers stay silent to keep the "rapid" pace.
