@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAccessibility } from '../context/AccessibilityContext';
-import SpeechService, { TTS_VOICES } from '../services/SpeechService';
+import SpeechService from '../services/SpeechService';
 import SoundService from '../services/SoundService';
 import { getConsent, setConsent, CONSENT_EVENT } from '../utils/cameraConsent';
 import { clearBaseline } from '../utils/emotionCalibration';
@@ -29,12 +29,31 @@ const LINE_HEIGHT_OPTIONS = [
   { value: 'loose',   label: 'Loose'   },
 ];
 
+const FEMALE_VOICES = [
+  { id: 'FGY2WhTYpPnrIDTdsKH5', label: 'Laura' },
+  { id: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah' },
+  { id: 'XrExE9yKIg1WjnnlVkGX', label: 'Matilda' },
+];
+
+const MALE_VOICES = [
+  { id: 'IKne3meq5aSn9XLyUdCD', label: 'Charlie' },
+  { id: 'JBFqnCBsd6RMkjVDRZzb', label: 'George' },
+  { id: 'nPczCjzI2devNBz1zQrb', label: 'Brian' },
+];
+
+const SPEED_OPTIONS = [
+  { value: 0.65, label: '🐢 Slow' },
+  { value: 0.82, label: '🚶 Medium' },
+  { value: 1.0,  label: '🏃 Normal' },
+];
+
 export default function AccessibilitySettingsModal() {
   const { settings, updateSetting, resetSettings, modalOpen, setModalOpen } =
     useAccessibility();
 
   const [cameraOn, setCameraOn] = useState(getConsent() === 'granted');
   const [recalibrated, setRecalibrated] = useState(false);
+
   useEffect(() => {
     const onChange = () => setCameraOn(getConsent() === 'granted');
     window.addEventListener(CONSENT_EVENT, onChange);
@@ -149,25 +168,59 @@ export default function AccessibilitySettingsModal() {
           {/* Reading Voice */}
           <section className="a11y-section">
             <h3 className="a11y-section-label">Reading Voice</h3>
-            <div className="a11y-voice-row">
-              <select
-                className="a11y-voice-select"
-                value={settings.ttsVoice}
-                onChange={(e) => updateSetting('ttsVoice', e.target.value)}
-                aria-label="Choose the reading voice"
-              >
-                {TTS_VOICES.map(v => (
-                  <option key={v.id} value={v.id}>{v.label}</option>
+            <div className="a11y-voice-category">
+              <p className="a11y-voice-cat-label">Female</p>
+              <div className="a11y-btn-group">
+                {FEMALE_VOICES.map(v => (
+                  <button
+                    key={v.id}
+                    className={`a11y-option-btn ${settings.ttsVoiceId === v.id ? 'active' : ''}`}
+                    onClick={() => updateSetting('ttsVoiceId', v.id)}
+                  >
+                    {v.label}
+                  </button>
                 ))}
-              </select>
+              </div>
+            </div>
+            <div className="a11y-voice-category">
+              <p className="a11y-voice-cat-label">Male</p>
+              <div className="a11y-btn-group">
+                {MALE_VOICES.map(v => (
+                  <button
+                    key={v.id}
+                    className={`a11y-option-btn ${settings.ttsVoiceId === v.id ? 'active' : ''}`}
+                    onClick={() => updateSetting('ttsVoiceId', v.id)}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="a11y-voice-preview-row">
               <button
                 type="button"
                 className="a11y-voice-preview-btn"
-                onClick={() => SpeechService.speak('Hello! Let us read together.', { rate: 0.9 })}
-                aria-label="Preview the selected voice"
+                onClick={() => SpeechService.speak('Great job! You got it right.')}
+                aria-label="Preview the selected reading voice"
               >
-                🔊 Preview
+                🔊 Preview Voice
               </button>
+            </div>
+          </section>
+
+          {/* Speaking Speed */}
+          <section className="a11y-section">
+            <h3 className="a11y-section-label">Speaking Speed</h3>
+            <div className="a11y-btn-group">
+              {SPEED_OPTIONS.map(opt => (
+                <button
+                  key={opt.value}
+                  className={`a11y-option-btn ${settings.ttsSpeed === opt.value ? 'active' : ''}`}
+                  onClick={() => updateSetting('ttsSpeed', opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </section>
 

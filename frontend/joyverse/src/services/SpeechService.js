@@ -1,275 +1,177 @@
 /**
- * SpeechService — reliable text-to-speech.
+ * SpeechService — text-to-speech via ElevenLabs (server) + Web Audio API.
  *
- * Strategy (in priority order):
- *   1. SERVER AUDIO (primary): fetch a WAV from the backend `/api/tts` endpoint
- *      (espeak-ng) and play it through an HTML5 <audio> element. This works in
- *      every browser and is immune to the Chromium/Brave-on-Linux bug where
- *      speechSynthesis silently enqueues utterances that never play.
- *   2. WEB SPEECH (fallback): browser speechSynthesis, used only if the server
- *      endpoint is unreachable (e.g. a deploy without espeak-ng). Includes the
- *      resume() + watchdog workarounds for Chromium/Linux.
+ * Uses fetch() + AudioContext instead of <audio>.play() to bypass the browser's
+ * autoplay restriction. Once the AudioContext is resumed on the first user gesture
+ * (clicking a link, button, or anywhere on the page), it stays unlocked for all
+ * subsequent async speak() calls — even those fired from useEffect/setTimeout.
  *
  * Public API:
- *   init()                       — call once at app startup
- *   isSupported()                — true if any TTS path is available
- *   speak(text, opts)            — opts: { rate, pitch, lang, onEnd, onWord }
- *                                   onWord(index, total) fires per spoken word
- *   stop()                       — stop all playback
- *   isSpeaking()                 — true while audio/synthesis is active
+ *   init()              — call once at app startup
+ *   isSupported()       — always true in modern browsers
+ *   speak(text, opts)   — opts: { onEnd, onWord }
+ *   stop()              — stop current playback immediately
+ *   isSpeaking()        — true while audio is active
  */
 
 import { API_BASE } from '../config/api';
 
-// Selectable espeak-ng voices (id → friendly label). Kept in sync with the
-// allowlist in backend/Routes/tts.js. All are built-in (no extra install).
-export const TTS_VOICES = [
-  { id: 'en-us+f3',    label: 'US English — Female' },
-  { id: 'en-us+m3',    label: 'US English — Male' },
-  { id: 'en-us+f5',    label: 'Soft Female' },
-  { id: 'en-us+m7',    label: 'Warm Male' },
-  { id: 'en-gb+f3',    label: 'British — Female' },
-  { id: 'en-gb-x-rp',  label: 'British — Posh' },
-  { id: 'en-029',      label: 'Caribbean' },
-];
-
-export const DEFAULT_TTS_VOICE = 'en-us+f3';
-const _VOICE_IDS = new Set(TTS_VOICES.map(v => v.id));
-
-// Read the child's chosen voice from the persisted accessibility settings.
-function _currentVoice() {
-  try {
-    const raw = localStorage.getItem('joyverse-a11y');
-    const v = raw ? JSON.parse(raw).ttsVoice : null;
-    return _VOICE_IDS.has(v) ? v : DEFAULT_TTS_VOICE;
-  } catch (_) {
-    return DEFAULT_TTS_VOICE;
-  }
-}
-
 // ── Module state ───────────────────────────────────────────────────────────────
-let _voicesReady   = false;
-let _serverTtsOk   = null;   // null = untried, true = works, false = unavailable
-let _currentAudio  = null;   // active HTMLAudioElement (server path)
-let _wordTimer     = null;   // word-highlight interval (server path)
-let _audioUnlocked = false;
+let _audioCtx    = null;   // shared AudioContext, created on first use
+let _curSource   = null;   // active AudioBufferSourceNode
+let _wordTimer   = null;   // word-progress interval
+let _serverOk    = null;   // null = untried, true = working, false = error (resets after 20s)
 
-const _pendingVoiceCalls = [];
+// ── Accessibility settings helpers ─────────────────────────────────────────────
+const _A11Y_KEY        = 'joyverse-a11y';
+const _DEFAULT_VOICE   = 'FGY2WhTYpPnrIDTdsKH5';
+const _DEFAULT_SPEED   = 0.65;
 
-// ── Web Speech voice pre-warm (only matters for the fallback path) ─────────────
-function _prewarmVoices() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const voices = window.speechSynthesis.getVoices();
-  if (voices.length > 0) {
-    _voicesReady = true;
-  } else {
-    const onReady = () => {
-      if (_voicesReady) return;
-      _voicesReady = true;
-      window.speechSynthesis.onvoiceschanged = null;
-      _pendingVoiceCalls.splice(0).forEach(fn => fn());
-    };
-    window.speechSynthesis.onvoiceschanged = onReady;
-    setTimeout(() => { if (!_voicesReady) onReady(); }, 3000);
+function _getA11y() {
+  try { return JSON.parse(localStorage.getItem(_A11Y_KEY) || '{}'); } catch (_) { return {}; }
+}
+function _ttsVoiceId() { return _getA11y().ttsVoiceId || _DEFAULT_VOICE; }
+function _ttsSpeed()   { const s = parseFloat(_getA11y().ttsSpeed); return s > 0 ? s : _DEFAULT_SPEED; }
+
+// ── AudioContext unlock ────────────────────────────────────────────────────────
+// Browsers require a user gesture before AudioContext can play sound.
+// We resume the context on the very first pointer/key event so that all
+// subsequent speak() calls — even async ones — work without restriction.
+function _getCtx() {
+  if (!_audioCtx) {
+    _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   }
+  return _audioCtx;
 }
 
-// HTML5 audio autoplay needs a prior user gesture. Unlock on first interaction
-// by playing a near-silent clip so later auto-spoken prompts aren't blocked.
-function _installAudioUnlock() {
-  if (typeof window === 'undefined' || _audioUnlocked) return;
-  const unlock = () => {
-    if (_audioUnlocked) return;
-    _audioUnlocked = true;
-    window.removeEventListener('pointerdown', unlock);
-    window.removeEventListener('keydown', unlock);
-  };
-  window.addEventListener('pointerdown', unlock, { once: true });
-  window.addEventListener('keydown', unlock, { once: true });
-}
-
-function _pickVoice(langPrefix) {
+async function _unlockCtx() {
   try {
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return null;
-    return (
-      voices.find(v => v.lang.startsWith(langPrefix) && !v.localService) ||
-      voices.find(v => v.lang.startsWith(langPrefix)) ||
-      voices[0]
-    );
-  } catch (_) {
-    return null;
-  }
+    const ctx = _getCtx();
+    if (ctx.state === 'suspended') await ctx.resume();
+  } catch (_) {}
 }
 
+function _installUnlock() {
+  if (typeof window === 'undefined') return;
+  const handler = () => {
+    _unlockCtx();
+    window.removeEventListener('pointerdown', handler, true);
+    window.removeEventListener('keydown',     handler, true);
+  };
+  window.addEventListener('pointerdown', handler, { capture: true, passive: true });
+  window.addEventListener('keydown',     handler, { capture: true, passive: true });
+}
+
+// ── Playback helpers ───────────────────────────────────────────────────────────
 function _clearWordTimer() {
   if (_wordTimer) { clearInterval(_wordTimer); _wordTimer = null; }
 }
 
-function _stopAll() {
+function _stopCurrent() {
   _clearWordTimer();
-  if (_currentAudio) {
-    try { _currentAudio.pause(); _currentAudio.onended = null; _currentAudio.onerror = null; _currentAudio.src = ''; } catch (_) {}
-    _currentAudio = null;
+  if (_curSource) {
+    const src = _curSource;
+    _curSource = null;           // null first so onended guard fires
+    try { src.stop(); } catch (_) {}
   }
-  try { window.speechSynthesis.cancel(); } catch (_) {}
 }
 
-// ── Web Speech fallback ────────────────────────────────────────────────────────
-function _speakWebSpeech(cleanText, { rate, pitch, lang, onEnd, onWord }) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) { onEnd?.(); return; }
-  const words = cleanText.split(/\s+/);
+// ── Core speak path (ElevenLabs → fetch → Web Audio) ──────────────────────────
+async function _speakServer(cleanText, { onEnd, onWord } = {}) {
+  const words   = cleanText.split(/\s+/);
+  const voice   = _ttsVoiceId();
+  const speed   = _ttsSpeed();
+  const url     = `${API_BASE}/api/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(voice)}&speed=${speed}`;
 
-  const run = () => {
-    try { window.speechSynthesis.cancel(); } catch (_) {}
-    setTimeout(() => {
-      let ended = false;
-      let watchdog;
-      const done = () => {
-        if (ended) return;
-        ended = true;
-        clearTimeout(watchdog);
-        onEnd?.();
-      };
-      try {
-        window.speechSynthesis.resume(); // Chromium/Linux: re-activate suspended engine
-        const utt = new SpeechSynthesisUtterance(cleanText);
-        utt.rate = rate; utt.pitch = pitch; utt.lang = lang;
-        const voice = _pickVoice(lang.slice(0, 2));
-        if (voice) utt.voice = voice;
-        if (onWord) {
-          utt.onboundary = (e) => {
-            if (e.name === 'word' || e.charIndex != null) {
-              const idx = cleanText.slice(0, e.charIndex).trim().split(/\s+/).length - 1;
-              onWord(Math.max(0, Math.min(idx, words.length - 1)), words.length);
-            }
-          };
-        }
-        utt.onend = done;
-        utt.onerror = (e) => { if (e?.error !== 'interrupted') done(); };
-        window.speechSynthesis.speak(utt);
-        const estMs = Math.max(words.length * 700, 6000);
-        watchdog = setTimeout(() => { try { window.speechSynthesis.cancel(); } catch (_) {} done(); }, estMs);
-      } catch (err) {
-        done();
-      }
-    }, 60);
-  };
-
-  if (_voicesReady) run();
-  else _pendingVoiceCalls.push(run);
-}
-
-// ── Server audio (primary) ─────────────────────────────────────────────────────
-function _speakServer(cleanText, opts, onServerFail) {
-  const { rate, pitch, onEnd, onWord } = opts;
-  const words = cleanText.split(/\s+/);
-
-  // Map Web-Speech-style rate (1 = normal) to espeak words-per-minute.
-  const wpm   = Math.min(250, Math.max(80, Math.round(150 * rate)));
-  const ePitch = Math.min(99, Math.max(0, Math.round(50 * pitch)));
-  const voice = _currentVoice();
-  const url = `${API_BASE}/api/tts?text=${encodeURIComponent(cleanText)}`
-    + `&rate=${wpm}&pitch=${ePitch}&voice=${encodeURIComponent(voice)}`;
-
-  const audio = new Audio();
-  audio.src = url;
-  _currentAudio = audio;
-
-  let settled = false;
-  const finish = () => {
-    if (settled) return;
-    settled = true;
-    _clearWordTimer();
-    if (_currentAudio === audio) _currentAudio = null;
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (err) {
+    console.warn('[SpeechService] fetch failed:', err.message);
+    _markServerDown();
     onEnd?.();
-  };
+    return;
+  }
 
-  audio.onerror = () => {
-    if (settled) return;
-    // Server path failed — remember and fall back to Web Speech.
-    _serverTtsOk = false;
-    _clearWordTimer();
-    if (_currentAudio === audio) _currentAudio = null;
-    onServerFail();
-  };
+  if (!response.ok) {
+    console.warn('[SpeechService] TTS server returned', response.status);
+    _markServerDown();
+    onEnd?.();
+    return;
+  }
 
-  audio.onended = finish;
+  let arrayBuffer;
+  try {
+    arrayBuffer = await response.arrayBuffer();
+  } catch (err) {
+    console.warn('[SpeechService] arrayBuffer() failed:', err.message);
+    _markServerDown();
+    onEnd?.();
+    return;
+  }
 
-  audio.onplaying = () => {
-    _serverTtsOk = true;
+  try {
+    const ctx = _getCtx();
+    if (ctx.state === 'suspended') await ctx.resume();
+
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(ctx.destination);
+    _curSource = source;
+    _serverOk  = true;
+
+    const startAt = ctx.currentTime;
+
     if (onWord && words.length > 0) {
       _clearWordTimer();
       _wordTimer = setInterval(() => {
-        const dur = audio.duration;
-        if (!dur || !isFinite(dur)) return;
-        const frac = Math.min(1, audio.currentTime / dur);
-        const idx = Math.min(words.length - 1, Math.floor(frac * words.length));
+        const frac = Math.min(1, (ctx.currentTime - startAt) / audioBuffer.duration);
+        const idx  = Math.min(words.length - 1, Math.floor(frac * words.length));
         onWord(idx, words.length);
       }, 80);
     }
-  };
 
-  audio.play().catch(() => {
-    // Autoplay blocked or network error → fall back.
-    if (settled) return;
-    _serverTtsOk = (_serverTtsOk === true) ? true : false;
-    _clearWordTimer();
-    if (_currentAudio === audio) _currentAudio = null;
-    onServerFail();
-  });
+    source.onended = () => {
+      _clearWordTimer();
+      if (_curSource === source) { _curSource = null; onEnd?.(); }
+    };
+
+    source.start();
+  } catch (err) {
+    console.warn('[SpeechService] decode/play failed:', err.message);
+    _markServerDown();
+    onEnd?.();
+  }
+}
+
+function _markServerDown() {
+  _serverOk = false;
+  setTimeout(() => { if (_serverOk === false) _serverOk = null; }, 20000);
 }
 
 // ── Public service ─────────────────────────────────────────────────────────────
 const SpeechService = {
-  init() {
-    _prewarmVoices();
-    _installAudioUnlock();
-  },
+  init() { _installUnlock(); },
 
   isSupported() {
-    return typeof window !== 'undefined' &&
-      (typeof Audio !== 'undefined' || 'speechSynthesis' in window);
+    return typeof window !== 'undefined'
+      && (typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined');
   },
 
-  /**
-   * @param {string} text
-   * @param {object} opts
-   * @param {number}   opts.rate   — 1 = normal (default 0.85)
-   * @param {number}   opts.pitch  — 1 = normal (default 1)
-   * @param {string}   opts.lang   — BCP-47 (default 'en-US')
-   * @param {function} opts.onEnd  — fires when speech finishes or fails
-   * @param {function} opts.onWord — fires (wordIndex, totalWords) as words are spoken
-   */
-  speak(text, { rate = 0.85, pitch = 1, lang = 'en-US', onEnd, onWord } = {}) {
-    if (!this.isSupported() || !text?.toString().trim()) { onEnd?.(); return; }
-
+  speak(text, opts = {}) {
+    if (!text?.toString().trim()) { opts.onEnd?.(); return; }
     const cleanText = String(text).trim();
-    _stopAll();
-
-    const opts = { rate, pitch, lang, onEnd, onWord };
-
-    // Prefer server audio unless we already learned it's unavailable.
-    if (_serverTtsOk !== false && typeof Audio !== 'undefined') {
-      _speakServer(cleanText, opts, () => _speakWebSpeech(cleanText, opts));
-    } else {
-      _speakWebSpeech(cleanText, opts);
-    }
+    _stopCurrent();
+    _speakServer(cleanText, opts);
   },
 
-  stop() {
-    _stopAll();
-  },
+  stop() { _stopCurrent(); },
 
-  isSpeaking() {
-    if (_currentAudio && !_currentAudio.paused) return true;
-    try { return window.speechSynthesis.speaking; } catch (_) { return false; }
-  },
+  isSpeaking() { return _curSource !== null; },
 };
 
-if (typeof window !== 'undefined') {
-  _prewarmVoices();
-  _installAudioUnlock();
-}
+if (typeof window !== 'undefined') _installUnlock();
 
 export default SpeechService;

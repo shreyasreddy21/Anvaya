@@ -117,7 +117,7 @@ const MathGame = () => {
       setScore(score + 1);
       setMessage("✅ Correct! Well done.");
     } else {
-      triggerFeedback('wrong');
+      triggerFeedback('wrong', correctAnswer);
       setMessage(`❌ Wrong! The answer was ${correctAnswer}`);
     }
 

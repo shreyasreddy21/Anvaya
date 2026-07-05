@@ -108,14 +108,14 @@ const WordPuzzleAdventure = () => {
         setTimeout(() => {
           setFeedback("");
           nextWord();
-        }, 1500);
+        }, 3000);
       } else {
-        triggerFeedback('wrong');
+        triggerFeedback('wrong', correctWord);
         setFeedback("Oops! That's incorrect. ❌");
         setTimeout(() => {
           setFeedback("");
           nextWord();
-        }, 1500);
+        }, 3000);
       }
     }
   };

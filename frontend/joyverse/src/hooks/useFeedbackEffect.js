@@ -1,5 +1,8 @@
 import { useCallback, useRef } from 'react';
 import confetti from 'canvas-confetti';
+import SpeechService from '../services/SpeechService';
+
+const CORRECT_PHRASES = ['Great job!', 'Well done!', 'You got it!', 'Excellent!', 'Awesome!'];
 
 // ── Confetti singleton ────────────────────────────────────────────────────────
 // One canvas shared across all game components so rapid calls don't stack up.
@@ -46,7 +49,17 @@ export default function useFeedbackEffect() {
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   );
 
-  const trigger = useCallback((result) => {
+  const trigger = useCallback((result, correctAnswer) => {
+    if (result === 'correct') {
+      const phrase = CORRECT_PHRASES[Math.floor(Math.random() * CORRECT_PHRASES.length)];
+      SpeechService.speak(phrase, { rate: 1 });
+    } else if (result === 'wrong') {
+      const suffix = correctAnswer != null
+        ? `The answer is ${correctAnswer}.`
+        : 'Try again.';
+      SpeechService.speak(`Not quite. ${suffix}`, { rate: 0.9 });
+    }
+
     if (reduceMotion.current) return;
 
     if (result === 'correct') {

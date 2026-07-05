@@ -114,8 +114,9 @@ const handleDifficultyChange = (e) => {
       setFeedback('✅ Great job!');
       setScore((prev) => prev + 20);
     } else {
-      triggerFeedback('wrong');
-      setFeedback(`❌ Oops! It has ${currentWord.syllables} syllables.`);
+      const n = currentWord.syllables;
+      triggerFeedback('wrong', `${n} syllable${n !== 1 ? 's' : ''}`);
+      setFeedback(`❌ Oops! It has ${n} syllables.`);
     }
   };
 

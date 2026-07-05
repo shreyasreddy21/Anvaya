@@ -78,7 +78,7 @@ const MirrorWordsGame = () => {
     if (selected) return;
     setSelected(option);
     const isCorrect = option === filteredQuestions[current].correct;
-    triggerFeedback(isCorrect ? 'correct' : 'wrong');
+    triggerFeedback(isCorrect ? 'correct' : 'wrong', isCorrect ? null : filteredQuestions[current].correct);
     if (isCorrect) {
       setFeedback("Correct! 🎉");
       const next = scoreRef.current + 10;

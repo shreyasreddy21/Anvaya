@@ -168,7 +168,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 20px;
   width: 100%;
 }
 
@@ -191,16 +191,29 @@
   box-shadow: 0 3px 10px rgba(99, 102, 241, 0.4);
 }
 
+/* Submit button — full indigo, larger and prominent */
 .ptg-btn--secondary {
-  background: #e0e7ff;
-  color: #3730a3;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #fff;
+  font-size: 1.15rem;
+  padding: 14px 40px;
+  box-shadow: 0 5px 18px rgba(99, 102, 241, 0.45);
 }
 
+.ptg-btn--secondary:hover { opacity: 0.92; }
+
+/* Reset button — small and unobtrusive */
 .ptg-btn--ghost {
   background: transparent;
   color: inherit;
-  border: 2px solid rgba(0, 0, 0, 0.2);
+  border: 1.5px solid rgba(0, 0, 0, 0.18);
+  font-size: 0.82rem;
+  padding: 6px 16px;
+  font-weight: 500;
+  opacity: 0.7;
 }
+
+.ptg-btn--ghost:hover { opacity: 1; }
 
 /* ─── Feedback ───────────────────────────────────────────────── */
 .ptg-feedback {

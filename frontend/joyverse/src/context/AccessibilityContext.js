@@ -13,7 +13,8 @@ export const DEFAULTS = {
   fontSize: 'normal',     // 'normal' | 'large' | 'xl'
   letterSpacing: 'normal', // 'normal' | 'wide' | 'wider'
   lineHeight: 'normal',   // 'normal' | 'relaxed' | 'loose'
-  ttsVoice: 'en-us+f3',   // espeak voice id (see TTS_VOICES in SpeechService)
+  ttsVoiceId: 'FGY2WhTYpPnrIDTdsKH5', // Laura — ElevenLabs default female voice
+  ttsSpeed: 0.65,
   sound: 'on',            // 'on' | 'off' — game reward/encouragement sound effects
 };
 
@@ -73,7 +74,13 @@ export function AccessibilityProvider({ children }) {
   }, [settings]);
 
   const updateSetting = useCallback((key, value) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+    setSettings(prev => {
+      const next = { ...prev, [key]: value };
+      // Write synchronously so SpeechService._currentVoice() sees the change
+      // immediately — before the async useEffect runs after the next paint.
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (_) {}
+      return next;
+    });
   }, []);
 
   const resetSettings = useCallback(() => {

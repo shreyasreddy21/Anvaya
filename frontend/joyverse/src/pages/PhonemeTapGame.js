@@ -56,11 +56,6 @@ export default function PhonemeTapGame() {
   // (happy/engaged) — one step at a time. Changing `difficulty` re-runs the
   // load effect below, so we never double-fetch.
   const { suggestNext: suggestEmotionDifficulty } = useEmotionDifficulty('phonemetap');
-  const startNextRound = useCallback(() => {
-    const next = suggestEmotionDifficulty(difficulty);
-    if (next !== difficulty) setDifficulty(next);   // effect reloads at new difficulty
-    else loadWords(phonicsLevel, difficulty);       // same difficulty → reload current
-  }, [suggestEmotionDifficulty, difficulty, phonicsLevel, loadWords]);
 
   const loadWords = useCallback(async (level, diff) => {
     setLoading(true);
@@ -104,6 +99,12 @@ export default function PhonemeTapGame() {
     setLoading(false);
   }, []);
 
+  const startNextRound = useCallback(() => {
+    const next = suggestEmotionDifficulty(difficulty);
+    if (next !== difficulty) setDifficulty(next);
+    else loadWords(phonicsLevel, difficulty);
+  }, [suggestEmotionDifficulty, difficulty, phonicsLevel, loadWords]);
+
   useEffect(() => {
     loadWords(phonicsLevel, difficulty);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,7 +134,7 @@ export default function PhonemeTapGame() {
 
     setWordResults(prev => [...prev, result]);
     if (correct) setScore(s => s + 10);
-    triggerFeedback(correct ? 'correct' : 'wrong');
+    triggerFeedback(correct ? 'correct' : 'wrong', correct ? null : `${expected} sound${expected !== 1 ? 's' : ''}`);
     setSubmitted(true);
   };
 

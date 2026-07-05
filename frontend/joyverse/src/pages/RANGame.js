@@ -128,19 +128,12 @@ export default function RANGame() {
 
     setItems(newItems);
     if (correct) setScore(s => s + 10);
-    triggerFeedback(correct ? 'correct' : 'wrong');
+    const ans = sequence[currentIdx];
+    triggerFeedback(correct ? 'correct' : 'wrong', correct ? null : ans);
     setFlash(correct ? 'correct' : 'wrong');
     if (correct) SoundService.playCorrect(); else SoundService.playWrong();
 
-    // Per-question feedback message. On a miss we also say the answer aloud to
-    // reinforce it; correct answers stay silent to keep the "rapid" pace.
-    if (correct) {
-      setFeedbackMsg('✓ Correct!');
-    } else {
-      const ans = sequence[currentIdx];
-      setFeedbackMsg(`✗ It was “${ans}”`);
-      SpeechService.speak(`It was ${ans}`, { rate: 0.9 });
-    }
+    setFeedbackMsg(correct ? '✓ Correct!' : `✗ It was “${ans}”`);
 
     const advance = () => {
       setFlash(null);

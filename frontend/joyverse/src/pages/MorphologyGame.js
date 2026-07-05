@@ -202,12 +202,10 @@ export default function MorphologyGame() {
     setAnswered(true);
 
     const correct = option === q.answer;
-    triggerFeedback(correct ? 'correct' : 'wrong');
+    triggerFeedback(correct ? 'correct' : 'wrong', correct ? null : q.answer);
     if (correct) {
       setScore(s => s + 10);
-      SpeechService.speak('Correct!', { rate: 1 });
     } else {
-      SpeechService.speak(`The answer is ${q.answer}`, { rate: 0.85 });
       setWrongAnswers(prev => [...prev, { q, selected: option }]);
     }
 

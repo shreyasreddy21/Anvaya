@@ -126,13 +126,10 @@ export default function LetterSoundGame() {
 
     setSelected(option);
     setResults(prev => [...prev, result]);
-    triggerFeedback(correct ? 'correct' : 'wrong');
+    triggerFeedback(correct ? 'correct' : 'wrong', correct ? null : current.correct);
 
     if (correct) {
       setScore(s => s + 10);
-      SpeechService.speak('Correct!', { rate: 1.0 });
-    } else {
-      SpeechService.speak(`Not quite. The answer is ${current.correct}.`, { rate: 0.85 });
     }
 
     // Give the spoken feedback time to finish before moving on (longer when

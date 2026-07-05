@@ -120,13 +120,10 @@ export default function ConfusableLetterGame() {
 
     setSelected(option);
     setEvents(prev => [...prev, event]);
-    triggerFeedback(isCorrect ? 'correct' : 'wrong');
+    triggerFeedback(isCorrect ? 'correct' : 'wrong', isCorrect ? null : current.correct);
 
     if (isCorrect) {
       setScore(s => s + 10);
-      SpeechService.speak('Correct!', { rate: 1.0 });
-    } else {
-      SpeechService.speak(`Not quite — the answer is ${current.correct}.`, { rate: 0.85 });
     }
 
     // Let the spoken feedback finish before advancing (longer when incorrect),
