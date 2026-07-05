@@ -3,7 +3,7 @@ import axios from "axios";
 import "./LoginPage.css";
 import { useNavigate } from "react-router-dom";
 import { API_BASE } from "../config/api";
-import { clearSession, isSessionActive, getUserRole } from "../utils/session";
+import { clearSession, setSession, isSessionActive, getUserRole } from "../utils/session";
 
 function LoginPage() {
   const [username, setUsername] = useState("");
@@ -36,7 +36,7 @@ function LoginPage() {
       const { role, therapistId, token } = response.data;
       if (token) localStorage.setItem("token", token);
       localStorage.setItem("username", username.trim().toLowerCase());
-      if (role) localStorage.setItem("userRole", role);
+      if (role) setSession(role);
 
       if (role === "therapist") {
         localStorage.setItem("therapistId", therapistId);

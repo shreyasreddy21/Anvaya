@@ -1,12 +1,21 @@
-// Session TTL matches the backend JWT_EXPIRES_IN default (8h).
-const EMOTION_TTL_MS = 8 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const EMOTION_TTL_MS = 6 * 60 * 60 * 1000; // matches session TTL
 
-// The JWT lives in an HttpOnly cookie — JS cannot read it.
-// We use userRole in localStorage as a lightweight client-side session signal.
-// If the cookie is expired/absent, the first authenticated API call returns 401
-// and the interceptor in index.js clears localStorage + redirects to login.
+export function setSession(role) {
+  localStorage.setItem('userRole', role);
+  localStorage.setItem('sessionExpiry', String(Date.now() + SESSION_TTL_MS));
+}
+
 export function isSessionActive() {
-  return !!localStorage.getItem('userRole');
+  const role   = localStorage.getItem('userRole');
+  const expiry = localStorage.getItem('sessionExpiry');
+  if (!role) return false;
+  // No expiry = session stored before TTL was introduced → treat as expired
+  if (!expiry || Date.now() > Number(expiry)) {
+    clearSession();
+    return false;
+  }
+  return true;
 }
 
 export function getUserRole() {
@@ -22,7 +31,6 @@ export function getSelectedEmotion() {
   const key    = localStorage.getItem('selectedEmotion');
   const expiry = localStorage.getItem('selectedEmotionExpiry');
   if (!key) return null;
-  // No expiry = stored before TTL was introduced → treat as expired
   if (!expiry || Date.now() > Number(expiry)) {
     localStorage.removeItem('selectedEmotion');
     localStorage.removeItem('selectedEmotionExpiry');
@@ -32,6 +40,6 @@ export function getSelectedEmotion() {
 }
 
 export function clearSession() {
-  ['token', 'username', 'therapistId', 'userRole', 'selectedEmotion', 'selectedEmotionExpiry']
+  ['token', 'username', 'therapistId', 'userRole', 'sessionExpiry', 'selectedEmotion', 'selectedEmotionExpiry']
     .forEach(k => localStorage.removeItem(k));
 }
