@@ -25,7 +25,7 @@ let _serverOk    = null;   // null = untried, true = working, false = error (res
 // ── Accessibility settings helpers ─────────────────────────────────────────────
 const _A11Y_KEY        = 'joyverse-a11y';
 const _DEFAULT_VOICE   = 'FGY2WhTYpPnrIDTdsKH5';
-const _DEFAULT_SPEED   = 0.65;
+const _DEFAULT_SPEED   = 0.5;
 
 function _getA11y() {
   try { return JSON.parse(localStorage.getItem(_A11Y_KEY) || '{}'); } catch (_) { return {}; }

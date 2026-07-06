@@ -14,7 +14,7 @@ export const DEFAULTS = {
   letterSpacing: 'normal', // 'normal' | 'wide' | 'wider'
   lineHeight: 'normal',   // 'normal' | 'relaxed' | 'loose'
   ttsVoiceId: 'FGY2WhTYpPnrIDTdsKH5', // Laura — ElevenLabs default female voice
-  ttsSpeed: 0.65,
+  ttsSpeed: 0.5,
   sound: 'on',            // 'on' | 'off' — game reward/encouragement sound effects
 };
 

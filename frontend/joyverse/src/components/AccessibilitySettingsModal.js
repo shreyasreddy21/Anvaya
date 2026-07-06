@@ -42,9 +42,9 @@ const MALE_VOICES = [
 ];
 
 const SPEED_OPTIONS = [
-  { value: 0.65, label: '🐢 Slow' },
-  { value: 0.82, label: '🚶 Medium' },
-  { value: 1.0,  label: '🏃 Normal' },
+  { value: 0.5,  label: '🐢 Slow' },
+  { value: 0.65, label: '🚶 Medium' },
+  { value: 0.80, label: '🏃 Normal' },
 ];
 
 export default function AccessibilitySettingsModal() {

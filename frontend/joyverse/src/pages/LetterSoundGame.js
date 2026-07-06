@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import useFeedbackEffect from '../hooks/useFeedbackEffect';
 import './LetterSoundGame.css';
 import useEmotionDetection from '../hooks/useEmotionDetection';
@@ -98,6 +98,14 @@ export default function LetterSoundGame() {
   }, [suggestEmotionDifficulty, difficulty, phonicsLevel, loadQuestions]);
 
   const current = questions[currentIdx];
+
+  // Memoised per question — shuffle() must NOT be called on every render or
+  // emotion-detection re-renders will continuously swap the option buttons.
+  const shuffledOptions = useMemo(
+    () => (current ? shuffle(current.options) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [currentIdx, questions],
+  );
 
   useEffect(() => {
     if (current && !selected && !gameOver) {
@@ -264,8 +272,6 @@ export default function LetterSoundGame() {
       </GameShell>
     );
   }
-
-  const shuffledOptions = current ? shuffle(current.options) : [];
 
   return (
     <GameShell title="Letter Sound Match" emotion={emotion} confidence={confidence}>
