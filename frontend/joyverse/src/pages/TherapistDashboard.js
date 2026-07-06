@@ -262,6 +262,24 @@ const TherapistDashboard = () => {
     (child.username && child.username.toLowerCase().includes(searchTerm.toLowerCase())) ||
     (child.name && child.name.toLowerCase().includes(searchTerm.toLowerCase()))
   );
+
+  // Apply the session filter bar to each game-specific session list.
+  // The `game` slot matches the gameName saved by useGameSessionLogger
+  // (window.location.pathname stripped of the leading "/").
+  const filterSpecific = (sessions, gameKey) => sessions.filter(s => {
+    if (sessionFilter.game && sessionFilter.game !== gameKey) return false;
+    if (sessionFilter.difficulty && s.difficulty !== sessionFilter.difficulty) return false;
+    const d = s.startTime || s.createdAt;
+    if (sessionFilter.from && new Date(d) < new Date(sessionFilter.from)) return false;
+    if (sessionFilter.to  && new Date(d) > new Date(sessionFilter.to + 'T23:59:59')) return false;
+    return true;
+  });
+  const filtPhonemeTap   = filterSpecific(phonemeTapSessions,   'phonemetap');
+  const filtLetterSound  = filterSpecific(letterSoundSessions,  'lettersound');
+  const filtConfusable   = filterSpecific(confusableSessions,   'confusableletter');
+  const filtRAN          = filterSpecific(ranSessions,          'ran');
+  const filtVerbalMemory = filterSpecific(verbalMemorySessions, 'verbalmemory');
+
   return (
     <div className="dashboard-container">
       <div className="dashboard-topbar">
@@ -606,7 +624,14 @@ const TherapistDashboard = () => {
               if (sessionFilter.to && new Date(s.startTime) > new Date(sessionFilter.to + 'T23:59:59')) return false;
               return true;
             });
-            if (filtered.length === 0 && selectedChildSessions.length > 0) {
+            if (selectedChildSessions.length === 0) {
+              return (
+                <p style={{ color: '#6b7280', fontSize: '0.9rem', margin: '16px 0', fontStyle: 'italic' }}>
+                  No game sessions recorded yet. Sessions will appear here after the child plays a game.
+                </p>
+              );
+            }
+            if (filtered.length === 0) {
               return <p style={{ color: '#6b7280', fontSize: '0.9rem', margin: '16px 0' }}>No sessions match the current filters.</p>;
             }
             return filtered.map((session, index) => (
@@ -648,12 +673,12 @@ const TherapistDashboard = () => {
           })()}
 
           {/* ── Phoneme Tap Analytics ─────────────────────────────── */}
-          {phonemeTapSessions.length > 0 && (
+          {filtPhonemeTap.length > 0 && (
             <div style={{ marginTop: '32px' }}>
               <h3 style={{ color: '#3730a3', borderBottom: '2px solid #e0e7ff', paddingBottom: '6px' }}>
-                Phoneme Tap Sessions ({phonemeTapSessions.length})
+                Phoneme Tap Sessions ({filtPhonemeTap.length})
               </h3>
-              {phonemeTapSessions.map((pt, i) => (
+              {filtPhonemeTap.map((pt, i) => (
                 <div key={pt._id} className="session-block" style={{ borderLeft: '4px solid #6366f1' }}>
                   <h4 style={{ margin: '0 0 8px' }}>Phoneme Tap #{i + 1} — {pt.phonicsLevel} / {pt.difficulty}</h4>
                   <p><strong>Date:</strong> {new Date(pt.createdAt || pt.startTime).toLocaleString()}</p>
@@ -702,12 +727,12 @@ const TherapistDashboard = () => {
           )}
 
           {/* ── Letter Sound Analytics ────────────────────────────── */}
-          {letterSoundSessions.length > 0 && (
+          {filtLetterSound.length > 0 && (
             <div style={{ marginTop: '32px' }}>
               <h3 style={{ color: '#065f46', borderBottom: '2px solid #d1fae5', paddingBottom: '6px' }}>
-                Letter Sound Sessions ({letterSoundSessions.length})
+                Letter Sound Sessions ({filtLetterSound.length})
               </h3>
-              {letterSoundSessions.map((ls, i) => (
+              {filtLetterSound.map((ls, i) => (
                 <div key={ls._id} className="session-block" style={{ borderLeft: '4px solid #10b981' }}>
                   <h4 style={{ margin: '0 0 8px' }}>Letter Sound #{i + 1} — {ls.phonicsLevel} / {ls.difficulty}</h4>
                   <p><strong>Date:</strong> {new Date(ls.createdAt || ls.startTime).toLocaleString()}</p>
@@ -760,12 +785,12 @@ const TherapistDashboard = () => {
           )}
 
           {/* ── Confusable Letter Analytics ───────────────────── */}
-          {confusableSessions.length > 0 && (
+          {filtConfusable.length > 0 && (
             <div style={{ marginTop: '32px' }}>
               <h3 style={{ color: '#3730a3', borderBottom: '2px solid #e0e7ff', paddingBottom: '6px' }}>
-                Letter Trainer Sessions ({confusableSessions.length})
+                Letter Trainer Sessions ({filtConfusable.length})
               </h3>
-              {confusableSessions.map((cs, i) => {
+              {filtConfusable.map((cs, i) => {
                 const pairAcc = cs.pairAccuracy
                   ? (cs.pairAccuracy instanceof Map
                       ? Object.fromEntries(cs.pairAccuracy)
@@ -860,12 +885,12 @@ const TherapistDashboard = () => {
           )}
 
           {/* ── RAN Analytics ─────────────────────────────────── */}
-          {ranSessions.length > 0 && (
+          {filtRAN.length > 0 && (
             <div style={{ marginTop: '32px' }}>
               <h3 style={{ color: '#065f46', borderBottom: '2px solid #a7f3d0', paddingBottom: '6px' }}>
-                Rapid Naming Sessions ({ranSessions.length})
+                Rapid Naming Sessions ({filtRAN.length})
               </h3>
-              {ranSessions.map((rs, i) => (
+              {filtRAN.map((rs, i) => (
                 <div key={rs._id} className="session-block" style={{ borderLeft: '4px solid #10b981' }}>
                   <h4 style={{ margin: '0 0 8px' }}>
                     RAN #{i + 1} — {rs.category} / {rs.difficulty}
@@ -923,12 +948,12 @@ const TherapistDashboard = () => {
           )}
 
           {/* ── Verbal Memory Analytics ────────────────────────── */}
-          {verbalMemorySessions.length > 0 && (
+          {filtVerbalMemory.length > 0 && (
             <div style={{ marginTop: '32px' }}>
               <h3 style={{ color: '#312e81', borderBottom: '2px solid #c7d2fe', paddingBottom: '6px' }}>
-                Verbal Sequence Memory Sessions ({verbalMemorySessions.length})
+                Verbal Sequence Memory Sessions ({filtVerbalMemory.length})
               </h3>
-              {verbalMemorySessions.map((vm, i) => (
+              {filtVerbalMemory.map((vm, i) => (
                 <div key={vm._id} className="session-block" style={{ borderLeft: '4px solid #6366f1' }}>
                   <h4 style={{ margin: '0 0 8px' }}>
                     Sequence Memory #{i + 1} — {vm.mode} / {vm.difficulty}
@@ -1161,16 +1186,18 @@ const TherapistDashboard = () => {
                     height={200}
                     options={{
                       chart: { toolbar: { show: false }, id: 'frustration-trend' },
-                      title: { text: 'Frustration Trend (Angry + Sad %)', style: { fontSize: '13px' } },
+                      title: { text: 'Emotion Trend During Play (%)', style: { fontSize: '13px' } },
                       xaxis: { categories: analyticsData.frustrationTrend.map(f => new Date(f.date).toLocaleDateString()), labels: { rotate: -30 } },
                       yaxis: { min: 0, max: 100, labels: { formatter: v => `${v}%` } },
-                      colors: ['#ef4444', '#3b82f6'],
+                      colors: ['#ef4444', '#3b82f6', '#a855f7', '#f59e0b'],
                       markers: { size: 4 },
                       stroke: { curve: 'smooth', width: 2 },
                     }}
                     series={[
-                      { name: 'Angry %', data: analyticsData.frustrationTrend.map(f => f.angryPct) },
-                      { name: 'Sad %',   data: analyticsData.frustrationTrend.map(f => f.sadPct)   },
+                      { name: 'Angry %',    data: analyticsData.frustrationTrend.map(f => f.angryPct)    },
+                      { name: 'Sad %',      data: analyticsData.frustrationTrend.map(f => f.sadPct)      },
+                      { name: 'Confused %', data: analyticsData.frustrationTrend.map(f => f.confusedPct ?? 0) },
+                      { name: 'Surprised %',data: analyticsData.frustrationTrend.map(f => f.surprisePct ?? 0) },
                     ]}
                   />
                 </div>

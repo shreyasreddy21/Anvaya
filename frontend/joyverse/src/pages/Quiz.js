@@ -205,10 +205,12 @@ const Quiz = () => {
     case "Angry":
       return { backgroundColor: "#A5F7E1", color: "#223344" }; 
     case "Surprise":
-      return { backgroundColor: "#FFDAB9", color: "#4B0082" }; 
+      return { backgroundColor: "#FFDAB9", color: "#4B0082" };
+    case "Confused":
+      return { backgroundColor: "#F3E5F5", color: "#4A148C" };
     case "Neutral":
     default:
-      return { backgroundColor: "#F9F9F3", color: "#2C2C2C" }; 
+      return { backgroundColor: "#F9F9F3", color: "#2C2C2C" };
   }
 };
   return (

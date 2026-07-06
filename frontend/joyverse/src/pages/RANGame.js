@@ -191,6 +191,7 @@ export default function RANGame() {
       case 'Sad':      return { backgroundColor: '#E8F5E9', color: '#3B2F2F' };
       case 'Angry':    return { backgroundColor: '#E0F2F1', color: '#223344' };
       case 'Surprise': return { backgroundColor: '#FFF3E0', color: '#4B0082' };
+      case 'Confused': return { backgroundColor: '#F3E5F5', color: '#4A148C' };
       default:         return { backgroundColor: '#F0FDF4', color: '#052e16' };
     }
   };

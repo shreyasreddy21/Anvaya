@@ -104,11 +104,13 @@ router.get('/:childUsername',
           const angry    = s.expressions.filter(e => isEmo(e, 'angry')).length;
           const sad      = s.expressions.filter(e => isEmo(e, 'sad')).length;
           const confused = s.expressions.filter(e => isEmo(e, 'confused')).length;
+          const surprise = s.expressions.filter(e => isEmo(e, 'surprise')).length;
           return {
             date: s.createdAt,
             angryPct:    Math.round((angry    / total) * 100),
             sadPct:      Math.round((sad      / total) * 100),
             confusedPct: Math.round((confused / total) * 100),
+            surprisePct: Math.round((surprise / total) * 100),
             game: s.gameName,
           };
         });
