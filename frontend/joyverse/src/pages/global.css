@@ -50,6 +50,12 @@ body {
   background-repeat: no-repeat;
 }
 
+/* Staff / login screens opt out of the emotion backdrop (set in App.js). */
+html[data-plain-bg] #jv-bg-a,
+html[data-plain-bg] #jv-bg-b {
+  display: none;
+}
+
 /* ── Global focus style — visible for keyboard users ───────────────────────── */
 :focus-visible {
   outline: 3px solid var(--border-focus);

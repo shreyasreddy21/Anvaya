@@ -35,6 +35,9 @@ const MorphologyGame      = lazy(() => import("./pages/MorphologyGame"));
 const AchievementDashboard = lazy(() => import("./pages/AchievementDashboard"));
 const MyProgress           = lazy(() => import("./pages/MyProgress"));
 
+/** Routes that never show the emotion photo backdrop (staff + login screens). */
+const PLAIN_BACKGROUND_ROUTES = ['/loginpage', '/superadmin', '/therapistdashboard', '/report/'];
+
 /** Friendly full-screen loader shown while a route chunk downloads. */
 function RouteLoading() {
   return (
@@ -78,6 +81,15 @@ function AppRoutes() {
   // bleeds from one screen (or a closed game) into the next.
   useEffect(() => {
     SpeechService.stop();
+  }, [location.pathname]);
+
+  // The emotion photo backdrop (#jv-bg-a/b, see EmotionThemeMap) is pinned to
+  // <body> app-wide by EmotionProvider. It belongs on the child's game screens
+  // only — on staff screens it showed through behind tables and forms.
+  useEffect(() => {
+    const plain = PLAIN_BACKGROUND_ROUTES.some((p) => location.pathname.startsWith(p));
+    if (plain) document.documentElement.setAttribute('data-plain-bg', '');
+    else document.documentElement.removeAttribute('data-plain-bg');
   }, [location.pathname]);
 
   return (
