@@ -58,6 +58,11 @@ mongoose.connection.on('reconnected',  () => console.log('[db] MongoDB reconnect
 
 const app = express();
 
+// Hosted behind one reverse proxy (Render / nginx). Trust its X-Forwarded-For
+// so req.ip is the visitor's real IP — otherwise every user shares the proxy's
+// IP and the rate limiters below count the whole user base as one client.
+app.set('trust proxy', 1);
+
 // ── Security headers ─────────────────────────────────────────────────────────
 app.use(helmet({
   crossOriginEmbedderPolicy: false, // Allow webcam iframe in some browsers

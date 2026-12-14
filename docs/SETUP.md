@@ -31,6 +31,17 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 Seed the database (once — idempotent, safe to re-run):
 ```bash
 node --env-file=.env seeds/seedPhonics.js
+node --env-file=.env seeds/seedConfusable.js
+node --env-file=.env seeds/seedMirrorQuestions.js
+node --env-file=.env seeds/seedQuizQuestions.js
+node --env-file=.env seeds/seedSyllableGame.js
+node --env-file=.env seeds/seedWordQuestions.js
+```
+
+Create the superadmin account. The password is read from `ADMIN_PASSWORD`
+(at least 12 characters) and is never stored in the repo:
+```bash
+ADMIN_PASSWORD='<strong password>' node --env-file=.env seeds/createAdmin.js
 ```
 
 Start the API:
@@ -69,6 +80,9 @@ curl http://localhost:4000/api/health     # {"status":"ok","db":"connected",...}
 | `CORS_ORIGINS` | ✅ (prod) | Comma-separated frontend URL(s) |
 | `NODE_ENV` | – | `production` when deploying |
 | `PORT` | – | Defaults to 4000; most hosts inject this |
+| `ELEVENLABS_API_KEY` | – | Server text-to-speech (`/api/tts`) |
+| `ADMIN_PASSWORD` | seed only | Used by `seeds/createAdmin.js`; 12+ chars. Not needed by the running server |
+| `ADMIN_USERNAME` | – | Seed only; defaults to `admin` |
 
 ### Frontend (`frontend/joyverse/.env`, build-time)
 | Var | Required | Notes |
@@ -90,8 +104,11 @@ Fly.io, a VPS, etc.). The pattern is the same everywhere:
 3. Install `espeak-ng` on the host (for server TTS). On a VPS: the package above.
    On a container: add it to your image. Without it, TTS still works via the
    browser fallback.
-4. Run the seed once against the production DB:
-   `node --env-file=.env seeds/seedPhonics.js`
+4. Run every content seed (see local setup above) once against the production
+   DB, then create the admin with a strong `ADMIN_PASSWORD`:
+   `ADMIN_PASSWORD='<strong password>' node seeds/createAdmin.js`.
+   The API sets `trust proxy` to 1 hop, which is right for Render or a single
+   nginx in front; adjust it in `app.js` if you add more proxy layers.
 5. Start: `node app.js` (or `npm start`).
 6. Point your uptime monitor at `GET /api/health`.
 
